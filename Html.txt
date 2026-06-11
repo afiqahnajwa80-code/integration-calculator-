@@ -1,0 +1,297 @@
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Definite Integration Calculator & Visualizer</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.8.0/math.js"></script>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 py-4 px-6 shadow-xs">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <h1 class="text-xl font-bold text-indigo-600 flex items-center gap-2">
+                <span>∫</span> Integration Visualizer
+            </h1>
+            <span class="text-xs text-slate-400 bg-slate-100 px-2.5 py-1 rounded-full font-medium">Simpler Desmos Alternative</span>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <section class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-5 h-fit">
+            <h2 class="text-lg font-semibold text-slate-900 border-b border-slate-100 pb-2">Parameters</h2>
+            
+            <div class="flex flex-col gap-1.5">
+                <label for="function-input" class="text-sm font-medium text-slate-600">Function $f(x)$</label>
+                <div class="relative">
+                    <span class="absolute left-3 top-2.5 text-slate-400 font-serif italic">f(x) =</span>
+                    <input type="text" id="function-input" value="x^2 - 2x + 1" 
+                        class="w-full pl-14 pr-4 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 font-mono text-sm shadow-xs"
+                        placeholder="e.g., sin(x), x^2, exp(-x)">
+                </div>
+                <p id="error-msg" class="text-xs text-red-500 hidden mt-1 font-medium"></p>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1.5">
+                    <label for="limit-a" class="text-sm font-medium text-slate-600">Lower Limit ($a$)</label>
+                    <input type="number" id="limit-a" value="0" step="any"
+                        class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono text-sm shadow-xs">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label for="limit-b" class="text-sm font-medium text-slate-600">Upper Limit ($b$)</label>
+                    <input type="number" id="limit-b" value="3" step="any"
+                        class="w-full px-3 py-2 rounded-lg border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 font-mono text-sm shadow-xs">
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-1.5">
+                <div class="flex justify-between text-sm font-medium text-slate-600">
+                    <label for="intervals">Subintervals ($n$)</label>
+                    <span id="intervals-val" class="font-mono text-indigo-600 bg-indigo-50 px-1.5 py-0.5 rounded text-xs">100</span>
+                </div>
+                <input type="range" id="intervals" min="10" max="500" step="10" value="100"
+                    class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                <span class="text-[11px] text-slate-400">Higher numbers yield closer approximations to the exact analytical area.</span>
+            </div>
+
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 text-xs text-slate-500">
+                <span class="font-semibold text-slate-700 block mb-1">Syntax Tips:</span>
+                <ul class="list-disc list-inside space-y-1 font-mono">
+                    <li>Exponents: <span class="bg-slate-200/60 px-1 rounded">x^2</span></li>
+                    <li>Multiply: <span class="bg-slate-200/60 px-1 rounded">2*x</span> or <span class="bg-slate-200/60 px-1 rounded">2x</span></li>
+                    <li>Functions: <span class="bg-slate-200/60 px-1 rounded">sin(x)</span>, <span class="bg-slate-200/60 px-1 rounded">sqrt(x)</span>, <span class="bg-slate-200/60 px-1 rounded">log(x)</span></li>
+                </ul>
+            </div>
+
+            <div class="mt-2 bg-indigo-600 text-white rounded-xl p-4 shadow-md shadow-indigo-100 flex flex-col gap-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-indigo-200">Definite Integral Result</span>
+                <div class="flex items-baseline gap-1 font-serif text-2xl font-bold">
+                    <span>∫</span>
+                    <sub id="display-a" class="text-xs translate-y-2 font-mono">-∞</sub>
+                    <sup id="display-b" class="text-xs -translate-y-2 font-mono">∞</sup>
+                    <span class="text-lg font-normal font-sans mx-1">f(x) dx ≈</span>
+                    <span id="result-display" class="font-mono text-3xl tracking-tight">0.0000</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white p-4 lg:p-6 rounded-2xl border border-slate-200 shadow-sm lg:col-span-2 flex flex-col min-h-[450px] lg:min-h-[550px]">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-lg font-semibold text-slate-900">Geometric Visualization</h2>
+                <button id="reset-view" class="text-xs font-medium text-indigo-600 hover:text-indigo-700 border border-indigo-200 hover:border-indigo-300 bg-indigo-50/50 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer">
+                    Center View
+                </button>
+            </div>
+            <div class="relative flex-1 w-full bg-slate-50 rounded-xl border border-dashed border-slate-200 p-2">
+                <canvas id="graphCanvas"></canvas>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // DOM Element Cache
+        const fInput = document.getElementById('function-input');
+        const limitAInput = document.getElementById('limit-a');
+        const limitBInput = document.getElementById('limit-b');
+        const intervalsInput = document.getElementById('intervals');
+        const intervalsVal = document.getElementById('intervals-val');
+        const errorMsg = document.getElementById('error-msg');
+        
+        const displayA = document.getElementById('display-a');
+        const displayB = document.getElementById('display-b');
+        const resultDisplay = document.getElementById('result-display');
+        const resetViewBtn = document.getElementById('reset-view');
+        const ctx = document.getElementById('graphCanvas').getContext('2d');
+
+        let chart;
+
+        // Core Calculation Engine (Simpson's 1/3 Rule for high numerical accuracy)
+        function calculateIntegral(fExpr, a, b, n) {
+            // Ensure even number of intervals for Simpson's Rule
+            if (n % 2 !== 0) n++; 
+            
+            const h = (b - a) / n;
+            let sum = fExpr.evaluate({ x: a }) + fExpr.evaluate({ x: b });
+
+            for (let i = 1; i < n; i++) {
+                const x = a + i * h;
+                const y = fExpr.evaluate({ x: x });
+                sum += (i % 2 === 0) ? 2 * y : 4 * y;
+            }
+            return (h / 3) * sum;
+        }
+
+        // Main Draw and Update Loop
+        function updateApp() {
+            const fStr = fInput.value.trim();
+            let a = parseFloat(limitAInput.value);
+            let b = parseFloat(limitBInput.value);
+            const n = parseInt(intervalsInput.value);
+
+            // Synchronize control labels
+            intervalsVal.textContent = n;
+            displayA.textContent = isNaN(a) ? 'a' : a;
+            displayB.textContent = isNaN(b) ? 'b' : b;
+
+            // Input Sanity Validation
+            if (fStr === '' || isNaN(a) || isNaN(b)) {
+                resultDisplay.textContent = '----';
+                return;
+            }
+
+            // Reverse limits smoothly if the user switches lower/upper boundaries
+            let signMultiplier = 1;
+            if (a > b) {
+                const temp = a;
+                a = b;
+                b = temp;
+                signMultiplier = -1;
+            }
+
+            try {
+                // Parse expression string into a structured math node structure safely
+                const fExpr = math.parse(fStr).compile();
+
+                // 1. Calculate the Riemann approximation value
+                const numericalResult = calculateIntegral(fExpr, a, b, n) * signMultiplier;
+                // Avoid displaying microscopic residual float artifacts (e.g. -0.0000)
+                resultDisplay.textContent = Math.abs(numericalResult) < 1e-12 ? "0.0000" : numericalResult.toFixed(4);
+                errorMsg.classList.add('hidden');
+
+                // 2. Generate Chart Coordinates & Dynamic Domains
+                const padding = Math.max((b - a) * 0.5, 2); // Dynamically scale viewport around bounds
+                const minX = a - padding;
+                const maxX = b + padding;
+                const step = (maxX - minX) / 250; // High resolution point plot density
+
+                const curveData = [];
+                const shadedData = [];
+
+                for (let x = minX; x <= maxX; x += step) {
+                    try {
+                        const y = fExpr.evaluate({ x: x });
+                        if (typeof y === 'number' && !isNaN(y) && isFinite(y)) {
+                            curveData.push({ x: x, y: y });
+                            
+                            // Map boundaries for the definite area shading layer
+                            if (x >= a && x <= b) {
+                                shadedData.push({ x: x, y: y });
+                            }
+                        }
+                    } catch (e) {
+                        // Skip isolated singularities silently (e.g., asymptotes)
+                    }
+                }
+
+                // Add bounding constraints to seal the fill completely to the intercept baseline
+                if (shadedData.length > 0) {
+                    shadedData.unshift({ x: a, y: 0 });
+                    shadedData.push({ x: b, y: 0 });
+                }
+
+                renderGraph(curveData, shadedData, minX, maxX, a, b);
+
+            } catch (err) {
+                errorMsg.textContent = "Invalid function syntax. Check variables or operators.";
+                errorMsg.classList.remove('hidden');
+                resultDisplay.textContent = 'Error';
+            }
+        }
+
+        // Render Graphics Engine using Chart.js
+        function renderGraph(curve, shaded, minX, maxX, a, b) {
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        {
+                            label: 'Area Layer (Definite Integral)',
+                            data: shaded,
+                            showLine: true,
+                            fill: 'origin', // Auto fill straight back down/up to y = 0
+                            backgroundColor: 'rgba(99, 102, 241, 0.25)', // Smooth semitransparent indigo tint
+                            borderColor: 'transparent',
+                            pointRadius: 0,
+                            tension: 0.1,
+                            order: 2
+                        },
+                        {
+                            label: 'f(x)',
+                            data: curve,
+                            showLine: true,
+                            fill: false,
+                            borderColor: 'rgb(79, 70, 229)', // Sharp Solid Indigo trace
+                            borderWidth: 2.5,
+                            pointRadius: 0,
+                            tension: 0.1,
+                            order: 1
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => `(${context.parsed.x.toFixed(2)}, ${context.parsed.y.toFixed(2)})`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            type: 'linear',
+                            position: 'center', // Desmos standard Cartesian axis configuration
+                            min: minX,
+                            max: maxX,
+                            grid: { color: '#e2e8f0' },
+                            ticks: { color: '#64748b', font: { family: 'monospace' } }
+                        },
+                        y: {
+                            type: 'linear',
+                            position: 'center',
+                            grid: { color: '#e2e8f0' },
+                            ticks: { color: '#64748b', font: { family: 'monospace' } }
+                        }
+                    },
+                    animation: { duration: 200 } // Micro transitions for sliders without UI drag stutters
+                }
+            });
+        }
+
+        // Reset tracking view helper
+        function resetToCenter() {
+            limitAInput.value = 0;
+            limitBInput.value = 3;
+            updateApp();
+        }
+
+        // Universal Event Bindings for App Live State changes
+        [fInput, limitAInput, limitBInput, intervalsInput].forEach(element => {
+            element.addEventListener('input', updateApp);
+        });
+        resetViewBtn.addEventListener('click', resetToCenter);
+
+        // Initial Boot Loop Run
+        window.addEventListener('DOMContentLoaded', updateApp);
+    </script>
+</body>
+</html>
+
+```
